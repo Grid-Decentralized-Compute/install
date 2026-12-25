@@ -16,7 +16,7 @@ You need no domain, no account and no change on your router. The installer makes
 curl -fsSLo host-setup.sh https://raw.githubusercontent.com/Grid-Decentralized-Compute/install/main/scripts/host-setup.sh && bash host-setup.sh
 ```
 
-**Windows** 10 or 11 with an NVIDIA card, driver 570 or newer. Windows is in early access. Paste this into PowerShell, opened as administrator:
+**Windows** 11, or 10 in version 22H2, with an NVIDIA card, driver 570 or newer. Windows is in early access. Paste this into PowerShell, opened as administrator:
 
 ```powershell
 Invoke-WebRequest -UseBasicParsing https://raw.githubusercontent.com/Grid-Decentralized-Compute/install/main/scripts/host-setup.ps1 -OutFile $env:TEMP\host-setup.ps1; if ($?) { powershell -NoProfile -ExecutionPolicy Bypass -File $env:TEMP\host-setup.ps1 }

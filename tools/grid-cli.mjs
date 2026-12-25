@@ -73,6 +73,8 @@ number, such as base-usdc-12: grid run prints the name, and grid my-jobs finds i
 
 A job costs two runs of every task, paid up front. When every task is done all of it is spent and nobody
 has to close the job. For a task that fails or is not finished, both runs come back on grid stop.
+An error of the program that both hosts report alike is a result: the task is done and paid, and its
+output begins with "error:". Hosts keep outputs for about three days.
 
   --image <image>      container image, ideally pinned by digest (image@sha256:...)
   --command <command>  shell command run for every task: it reads the task on stdin, writes the result to stdout
@@ -90,14 +92,14 @@ has to close the job. For a task that fails or is not finished, both runs come b
                        listed: only hosts on Grid's list, two different operators for every task (default ${$d})
   --lease <minutes>    how long a host may hold a task before it is handed to another (default 10, at least ${Li})
   --wait <minutes>     how long to wait before leaving the job running (default 10, at most 120)
-  --out <dir>          write every task's output to <dir>/task-<n>.out
+  --out <dir>          write every task's output to a file of its own in <dir>, such as task-3.out
 
 grid results prints the first 20 outputs, or with --out saves all of them. grid my-jobs lists the jobs of
 the wallet, or of the address given with --renter, those that give money back first. grid stop ends a job
 and closes it once the contract allows it; grid withdraw moves refunds and earnings into the wallet.
 Every command takes --json for machine-readable output.
 
-Exit status: 0 done, 1 error or failed tasks, 2 wrong usage, 3 the job is still running.
+Exit status: 0 done (for grid run: two hosts agreed on every task), 1 error or failed tasks, 2 wrong usage, 3 the job is still running.
 
 Settings come from the environment: GRID_AGENT_PRIVATE_KEY, GRID_AGENT_ALLOWANCE, GRID_AGENT_MAX_SPEND and
 GRID_AGENT_MAX_TOTAL (ETH), GRID_AGENT_MAX_SPEND_USD and GRID_AGENT_MAX_TOTAL_USD (dollars), GRID_NETWORK
