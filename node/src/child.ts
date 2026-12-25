@@ -1,0 +1,1 @@
+import{execFile as c,spawn as p}from"node:child_process";function l(e,n,i,t){return c(e,n,{...i,encoding:"utf8",windowsHide:!0},t)}function x(e,n,i={}){return new Promise((t,d)=>{l(e,n,i,(s,o,r)=>s?d(Object.assign(s,{stdout:o,stderr:r})):t({stdout:o,stderr:r}))})}const u=(e,n,i={})=>p(e,n,{...i,windowsHide:!0});export{l as execFile,x as run,u as spawn};

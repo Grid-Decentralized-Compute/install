@@ -1,0 +1,32 @@
+{
+  "name": "contracts",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "scripts": {
+    "build": "forge build && node export.mjs",
+    "test": "forge test -vv && node --test tools.test.mjs plan.test.mjs",
+    "deploy:local": "forge script script/Deploy.s.sol --rpc-url anvil --broadcast --offline && node record-deployment.mjs 31337 && node export.mjs",
+    "plan:testnet": "node before-deploy.mjs 46630 && forge script script/Deploy.s.sol --rpc-url robinhood_testnet --offline",
+    "plan:base": "node before-deploy.mjs 8453 && forge script script/Deploy.s.sol --rpc-url base --offline",
+    "plan:robinhood": "node before-deploy.mjs 4663 && forge script script/Deploy.s.sol --rpc-url robinhood --offline",
+    "deploy:testnet": "node before-deploy.mjs 46630 && forge script script/Deploy.s.sol --rpc-url robinhood_testnet --broadcast --slow --offline && node record-deployment.mjs 46630 && node export.mjs",
+    "deploy:base": "node before-deploy.mjs 8453 && forge script script/Deploy.s.sol --rpc-url base --broadcast --slow --offline && node record-deployment.mjs 8453 && node export.mjs",
+    "deploy:robinhood": "node before-deploy.mjs 4663 && forge script script/Deploy.s.sol --rpc-url robinhood --broadcast --slow --offline && node record-deployment.mjs 4663 && node export.mjs",
+    "check:testnet": "node check-deployment.mjs 46630",
+    "check:base": "node check-deployment.mjs 8453",
+    "check:robinhood": "node check-deployment.mjs 4663",
+    "plan-raise-nonce:base": "forge script script/Deploy.s.sol --sig \"raiseNonce()\" --rpc-url base --offline",
+    "raise-nonce:base": "forge script script/Deploy.s.sol --sig \"raiseNonce()\" --rpc-url base --broadcast --slow --offline --non-interactive",
+    "add-dollar:local": "forge script script/Deploy.s.sol --sig \"addDollar()\" --rpc-url anvil --broadcast --offline && node record-deployment.mjs 31337 add && node export.mjs",
+    "plan-add-dollar:testnet": "forge script script/Deploy.s.sol --sig \"addDollar()\" --rpc-url robinhood_testnet --offline && node before-deploy.mjs 46630 add",
+    "plan-add-dollar:base": "forge script script/Deploy.s.sol --sig \"addDollar()\" --rpc-url base --offline && node before-deploy.mjs 8453 add",
+    "plan-add-dollar:robinhood": "forge script script/Deploy.s.sol --sig \"addDollar()\" --rpc-url robinhood --offline && node before-deploy.mjs 4663 add",
+    "add-dollar:testnet": "forge script script/Deploy.s.sol --sig \"addDollar()\" --rpc-url robinhood_testnet --offline && node before-deploy.mjs 46630 add && forge script script/Deploy.s.sol --sig \"addDollar()\" --rpc-url robinhood_testnet --broadcast --slow --offline && node record-deployment.mjs 46630 add && node export.mjs",
+    "add-dollar:base": "forge script script/Deploy.s.sol --sig \"addDollar()\" --rpc-url base --offline && node before-deploy.mjs 8453 add && forge script script/Deploy.s.sol --sig \"addDollar()\" --rpc-url base --broadcast --slow --offline && node record-deployment.mjs 8453 add && node export.mjs",
+    "add-dollar:robinhood": "forge script script/Deploy.s.sol --sig \"addDollar()\" --rpc-url robinhood --offline && node before-deploy.mjs 4663 add && forge script script/Deploy.s.sol --sig \"addDollar()\" --rpc-url robinhood --broadcast --slow --offline && node record-deployment.mjs 4663 add && node export.mjs",
+    "verify:testnet": "node verify-deployment.mjs 46630 https://explorer.testnet.chain.robinhood.com",
+    "verify:base": "node verify-deployment.mjs 8453 https://base.blockscout.com",
+    "verify:robinhood": "node verify-deployment.mjs 4663 https://robinhoodchain.blockscout.com"
+  }
+}

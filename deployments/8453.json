@@ -1,0 +1,21 @@
+{
+  "HostList": "0x4246ce0cA6A554204Da1F987f07B82A56B4585A8",
+  "AllowanceFactory": "0x40386094cdEc2db877f50e2145cC34e7a3692349",
+  "DeployBlock": 75030886,
+  "markets": {
+    "eth": {
+      "SwarmMarket": "0x3F7383C3367dc643419927948a4bfC7963048c19",
+      "GridMarket": "0xb8EdaA8C23d4Ccb1543765691914B696C590dCFB"
+    },
+    "usdc": {
+      "Dollar": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "SwarmMarket": "0x0589f0Fe12AFe8f12034b872176B361ef58e507d",
+      "GridMarket": "0x4e446A7984d547FeB5084570d9A065d48ED82e3B"
+    },
+    "usdt": {
+      "Dollar": "0xfde4C96c8593536E31F229EA8f37b2ADa2699bb2",
+      "SwarmMarket": "0x8d1c56071b676e0dD833a6f07fE65DBBcbe4eaCD",
+      "GridMarket": "0x061bf31634F33d086F97A902914822db8dE60F02"
+    }
+  }
+}

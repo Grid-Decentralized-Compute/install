@@ -1,0 +1,11 @@
+node_modules/
+dist/
+*.log
+.env
+.env.*
+*.pem
+*.key
+
+# the settings, wallets and state of the hosts on this machine
+node/hosts/
+node/.grid*/
