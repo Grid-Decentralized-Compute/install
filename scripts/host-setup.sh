@@ -163,12 +163,20 @@ gpu_in_container() {
 # is held back, and the script and the host say plainly when a restart is due.
 # The system's own update may be running right now. It has to end first: two cannot install at once.
 updates_end() {
-  local tries=0
+  local tries=0 still=0 at="" last=""
   have pgrep || return 0
   while pgrep -f '/unattended-upgrade( |$)|/apt[.]systemd[.]daily( |$)' >/dev/null; do
-    if [ "$tries" = 0 ]; then note "waiting for the system's own update to finish (this can take some minutes)"; fi
+    if [ "$tries" = 0 ]; then note "waiting for the system's own update to finish. On a fresh machine that can take from some minutes to an hour"; fi
     tries=$((tries + 1))
-    if [ "$tries" -gt 180 ]; then break; fi
+    at="$(sudo tail -n 1 /var/log/dpkg.log 2>/dev/null || true)"
+    if [ "$at" = "$last" ]; then still=$((still + 1)); else still=0; last="$at"; fi
+    # It is waited for as long as it gets on: not when nothing has happened for 20 minutes.
+    if [ "$still" -gt 120 ]; then break; fi
+    # A sign of life every five minutes, with the package it is at.
+    if [ $((tries % 30)) = 0 ]; then
+      at="$(printf '%s\n' "$at" | awk '{ print ($3 == "status") ? $5 : $4 }')"
+      note "still updating after $((tries / 6)) minutes${at:+, at the package ${at%%:*}}"
+    fi
     sleep 10
   done
 }
