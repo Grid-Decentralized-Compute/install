@@ -4,7 +4,7 @@
   "license": "UNLICENSED",
   "version": "0.0.1",
   "type": "module",
-  "description": "Grid: decentralized compute network. Rent GPUs peer to peer, pay in ETH.",
+  "description": "Grid: decentralized compute network. Run jobs and rent GPUs, paid in ETH or dollar stablecoins.",
   "workspaces": [
     "contracts",
     "packages/*",

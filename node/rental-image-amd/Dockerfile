@@ -5,9 +5,10 @@
 #   docker build -t grid-rental-amd node/rental-image-amd
 #   GRID_DOCKER_IMAGE=grid-rental-amd
 #
-# ROCm 10.2 supports Radeon RX 7000 and RX 9000, Radeon PRO W7000 and Instinct MI cards. The host needs nothing of
-# it, only the driver in its kernel. ROCm is 0.2 GB to download and 1.2 GB on disk, most of it a compiler: AMD's
-# runtime needs it to build programs for the card it finds. AMD's own images begin at 9 GB.
+# ROCm 10.2 supports Radeon RX 7000 and RX 9000, Radeon PRO W7000, W6800 and V620, Radeon AI PRO R9000 and Instinct MI
+# cards, but not the RX 7600 XT, PRO W7600 and PRO W7500. The host needs nothing of it, only the driver in its kernel.
+# ROCm is 0.2 GB to download and 1.2 GB on disk, most of it a compiler: AMD's runtime needs it to build programs for the
+# card it finds. AMD's own images begin at 9 GB.
 FROM ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09
 
 ENV DEBIAN_FRONTEND=noninteractive

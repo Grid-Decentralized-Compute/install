@@ -4,7 +4,7 @@
   "license": "UNLICENSED",
   "version": "0.0.1",
   "type": "module",
-  "description": "Grid host node: lists this machine on-chain, serves SSH access to whoever rents it, settles rentals.",
+  "description": "Grid host node: lists this machine on-chain, runs shared jobs, serves SSH access to whoever rents it, settles rentals.",
   "scripts": {
     "start": "node --env-file-if-exists=.env --import tsx src/index.ts",
     "test": "node --import tsx --test \"test/*.test.ts\"",

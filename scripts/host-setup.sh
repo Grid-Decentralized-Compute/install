@@ -50,16 +50,20 @@
 #   GRID_GPU_MAKER       nvidia or amd: whose cards to set up, on a machine that has both (default there: nvidia)
 #   GRID_KEYS_FILE       file with one host wallet key per line, for wallets prepared in advance
 #                        (default: new wallets are made here). It is deleted once every key in it is in a host's settings.
+#   GRID_PRIVATE_KEY     the key of one wallet prepared in advance (0x and 64 hex characters), for a new machine with one
+#                        host. A host that is set up keeps its wallet (default: a new wallet is made here)
 #   GRID_TUNNEL_NAME     Cloudflare tunnel name                      (default grid-node1)
 #   GRID_TUNNEL_CREDENTIALS  credentials file of a tunnel created on another computer, with its DNS
-#                        records already in place. With it this machine never sees the Cloudflare login.
+#                        records already in place. With it this machine never sees the Cloudflare login. The file is
+#                        deleted once it is in place.
 #   GRID_REPO            where the code comes from: an https address, or the path of a repository or git bundle on this
 #                        machine that every user may read            (default: Grid's public repository)
 #   GRID_REF             git tag or commit to run                    (default main)
 #   GRID_AMD_EARLY       1 = set up AMD cards, which are in early access
 #   PUBLIC_IP            this network's public IPv4 address          (default: detected)
 #
-# What it does: checks the GPU and its driver; installs Docker, Node.js, cloudflared and, for NVIDIA cards, the
+# What it does: checks the GPU and its driver; turns Ubuntu's automatic security updates on where they are off; installs
+# Docker, Node.js, cloudflared and, for NVIDIA cards, the
 # NVIDIA Container Toolkit from their signed package repositories; creates a "grid" system user
 # that runs the node (never your own account) with the code in /opt/grid; builds the rental image
 # and proves the GPU works inside it; has AMD cards keep the programs on them apart; creates the
@@ -67,6 +71,9 @@
 # LAN and services; writes the settings of each host with its wallet; installs hardened systemd
 # services for the nodes and the tunnel. A host that was set up for Grid's earlier contracts is moved
 # to the new ones and keeps its wallet, name and ports.
+#
+# A machine that is for rent and has an address of its own also passes on requests for hosts that have none: its first
+# host does that. GRID_RELAY=0 in the settings of that host turns it off.
 #
 # Ports, for host n (n = 1 on a single-host machine): API 7776+n on loopback (reached through the
 # tunnel), renters' SSH 2221+n and peer-to-peer 4000+n on the public IP. Only those last two need
@@ -152,8 +159,8 @@ gpu_in_container() {
 }
 # Ubuntu's security updates bring new NVIDIA drivers now and then, and a driver that is replaced under a running machine
 # takes the card away until the next restart. This script leaves those updates alone all the same: a driver held back
-# while its kernel moves on cannot be built for the new kernel, which leaves the system's packages broken. So the owner's
-# updates stay as they are, and the script and the host say plainly when a restart is due.
+# while its kernel moves on cannot be built for the new kernel, which leaves the system's packages broken. So no package
+# is held back, and the script and the host say plainly when a restart is due.
 # The system's own update may be running right now. It has to end first: two cannot install at once.
 updates_end() {
   local tries=0
@@ -166,7 +173,7 @@ updates_end() {
   done
 }
 # Ubuntu updates itself in the background, on a fresh machine as soon as it is up, and only one program can install at a
-# time. So this waits for it, for up to about half an hour.
+# time. So this waits for it, for 15 to 45 minutes.
 apt_get() {
   local out tries=0 mended=""
   while ! out="$(sudo env LC_ALL=C DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt-get -qq -o DPkg::Lock::Timeout=10 "$@" 2>&1 >/dev/null)"; do
@@ -174,7 +181,7 @@ apt_get() {
       *"Could not get lock"* | *"Unable to lock"* | *"Unable to acquire the dpkg"*)
         if [ "$tries" = 0 ]; then note "waiting for the system's own update to finish (this can take some minutes)"; fi
         tries=$((tries + 1))
-        if [ "$tries" -gt 180 ]; then WHY="another program has been installing packages for half an hour. Restart the machine"; return 1; fi
+        if [ "$tries" -gt 180 ]; then WHY="another program has been installing packages for a quarter of an hour or longer. Restart the machine"; return 1; fi
         sleep 5 ;;
       *"dpkg --configure -a"*)  # an installation was cut off earlier, and this is what dpkg asks for
         if [ -n "$mended" ]; then WHY="$out"; return 1; fi
@@ -277,7 +284,7 @@ amd_name() { # $1 = device, $2 = revision, as the kernel writes them (0x744c, 0x
   name="${name%% / *}"
   printf '%s' "${name:-AMD card ${1#0x}:${2#0x}}"
 }
-AMD_SUPPORTS="Radeon RX 7000 and RX 9000, Radeon PRO W7000, W6800 and V620, Radeon AI PRO R9000 and Instinct MI cards"
+AMD_SUPPORTS="Radeon RX 7000 and RX 9000, Radeon PRO W7000, W6800 and V620, Radeon AI PRO R9000 and Instinct MI cards, but not the RX 7600 XT, PRO W7600 and PRO W7500"
 # Whether AMD names a card on its list for this software. Another one, such as an RX 6800 XT, is tried all the same.
 on_the_list() {
   case "${1^^}" in
@@ -555,7 +562,7 @@ else
 fi
 HOSTS=1
 if [ "$QUICK" = 1 ] && [ "${#CARDS[@]}" -gt 1 ]; then
-  note "${#CARDS[@]} cards: one host offers them together and runs one job at a time. A host for every card needs an address of your own, with {n} in GRID_PUBLIC_URL"
+  note "${#CARDS[@]} cards: one host offers them together and runs one task at a time. A host for every card needs an address of your own, with {n} in GRID_PUBLIC_URL"
 fi
 if [ "$MAKER" = amd ] && [ "$(own_card)" != none ]; then CARD[1]="${CARDS[0]}"; fi
 if [ "$PER_GPU" = 1 ]; then
@@ -947,7 +954,8 @@ as_file() { sudo -u "$GRID_USER" bash -c "umask 077; cat > '$1.new' && mv '$1.ne
 # Moves host $1 from Grid's earlier contracts to the new ones: networks go by name, what pointed at the old
 # contracts goes, and everything else its owner has set stays.
 move_host() {
-  local f rest old_rpc slug=testnet currency="${GRID_PAID_IN%%,*}" drop="CHAIN_ID|RPC_URL|MARKET_ADDRESS|STAKE_ADDRESS|SWARM_ADDRESS"
+  # The settings of the earlier contracts: the chain by its number, its RPC address, and an address for each contract.
+  local f rest old_rpc slug=testnet currency="${GRID_PAID_IN%%,*}" drop="CHAIN_ID|RPC_URL|(MARKET|S[A-Z]{4})_ADDRESS"
   f="$(host_env "$1")"
   if [ "$(in_file "$f" GRID_CHAIN_ID)" = 4663 ]; then slug=robinhood; fi
   # The machine is offered in the currency of GRID_RENT_IN, or in the first one the host is paid in. Its old
@@ -1432,19 +1440,25 @@ if [ "$GRID_DIRECT" = 1 ]; then
   note "To rent out the whole machine, forward TCP $(ports 2221) and $(ports 4000) on the router to it."
   note "These hosts run strangers' swarm jobs between rentals, in locked-down containers. GRID_SWARM=0 in a host's settings turns that off."
 else
-  note "It runs strangers' jobs in locked-down containers without internet access. Nothing has to be forwarded on the router."
+  note "It runs strangers' jobs in locked-down containers without internet access (unless GRID_SWARM_NETWORK=1 is set). Nothing"
+  note "has to be forwarded on the router."
   if [ "$PER_GPU" = 0 ]; then
     note "To rent out the whole machine as well, forward TCP 2222 and 4001 to it and run this again: GRID_DIRECT=1 bash host-setup.sh"
     note "Its listing on the chain then shows this network's public IP address, for good."
   fi
 fi
+for n in "${ON[@]}"; do
+  if [ "$(in_file "$(host_env "$n")" GRID_RELAY)" = 1 ]; then
+    note "Host $n also passes on requests for hosts that have no address of their own. GRID_RELAY=0 in its settings turns that off."
+  fi
+done
 note "Jobs are open to every host, so it needs to sign up nowhere. GRID_SWARM_OPEN=0 leaves it only the jobs for the hosts on Grid's list."
 if [ "$MAKER" = nvidia ] && [ ! -e /dev/dxg ]; then  # inside Windows the driver belongs to Windows
   note "When Ubuntu updates the NVIDIA driver by itself, the card needs a restart of the machine before it works again."
   note "The host then says so in its log (journalctl -u ${UNITS[${ON[0]}]}) and takes up its work again after: sudo reboot"
 fi
 note "The key of its wallet is in $(host_env "${ON[0]}"). Keep a copy of it in a safe place: sudo cat shows it."
-if [ "$MAKER" = amd ]; then note "A job that needs a graphics card says whose. This machine takes the ones for AMD cards, and jobs that need no card."; fi
+if [ "$MAKER" = amd ]; then note "A job that needs a graphics card is made for the cards of one maker. This machine takes the ones for AMD cards, and jobs that need no card."; fi
 for n in "${NUMBERS[@]}"; do if [ -n "${OFF[$n]:-}" ]; then note "Host $n stays off for now: ${OFF[$n]%%. *}."; fi; done
 if [ "$QUICK" = 1 ]; then
   note "See what it does:  journalctl -u grid-node -f"

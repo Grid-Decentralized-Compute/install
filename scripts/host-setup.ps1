@@ -62,6 +62,8 @@
 # (not Docker Desktop), the NVIDIA Container Toolkit, Node.js and cloudflared and starts the node as a
 # systemd service; and registers a scheduled task that starts Ubuntu at every logon and keeps it running.
 # The GPU driver stays on Windows. WSL2 passes the GPU through for CUDA; no Linux driver is installed.
+# A machine that is for rent and has an address of its own also passes on requests for hosts that have none.
+# GRID_RELAY=0 in its settings, /opt/grid/node/.env inside Ubuntu, turns that off.
 #
 # What it changes about Ubuntu, because renters' code runs in containers inside it: it turns off the
 # mounting of your Windows drives and the launching of Windows programs from inside Ubuntu. That limits
@@ -307,7 +309,7 @@ function Test-Maker {
   $amd = @(Get-Cards '1002')
   $nvidia = @(Get-Cards '10DE')
   if ($maker -eq 'amd' -or ($maker -eq '' -and $amd.Count -gt 0 -and $nvidia.Count -eq 0)) {
-    $supported = "AMD's compute software supports Radeon RX 7000 and RX 9000, Radeon PRO W7000, W6800 and V620, Radeon AI PRO R9000 and Instinct MI cards"
+    $supported = "AMD's compute software supports Radeon RX 7000 and RX 9000, Radeon PRO W7000, W6800 and V620, Radeon AI PRO R9000 and Instinct MI cards, but not the RX 7600 XT, PRO W7600 and PRO W7500"
     $newer = @($amd | Where-Object { -not $_.TooOld })
     if ($amd.Count -gt 0 -and $newer.Count -eq 0) { Fail "the $($amd.Name -join ' and the ') cannot work here. $supported." }
     $yours = if ($newer.Count -gt 0) { "the $($newer.Name -join ' or the ')" } else { 'your card' }
@@ -348,7 +350,7 @@ function Test-ThisPc {
     if (Test-Path -LiteralPath $p) { $smi = $p; break }
   }
   if (-not $smi) {
-    [void]$problems.Add('no NVIDIA driver found (nvidia-smi.exe is missing). Install the current driver from nvidia.com/drivers or the NVIDIA app, restart, and run this again. The driver goes on Windows; nothing is installed for the GPU inside Linux.')
+    [void]$problems.Add('no NVIDIA driver found (nvidia-smi.exe is missing). Install the current driver from nvidia.com/drivers or the NVIDIA app, restart, and run this again. The driver goes on Windows; no driver is installed inside Linux.')
   } else {
     $r = Invoke-Exe -File $smi -Arguments @('--query-gpu=name,driver_version', '--format=csv,noheader')
     $major = $null

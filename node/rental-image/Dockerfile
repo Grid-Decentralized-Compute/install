@@ -1,8 +1,8 @@
 # The container a direct renter logs into on a GPU host: Ubuntu with the CUDA runtime and cuDNN,
-# Python, and SSH on port 2222. The node starts it with --gpus all and the same variables it passes
-# to linuxserver/openssh-server (USER_NAME, USER_PASSWORD, PASSWORD_ACCESS, SUDO_ACCESS), so either
-# image works with the node. That one is Alpine-based, which cannot run nvidia-smi or CUDA programs;
-# use this one on GPU hosts:
+# Python, and SSH on port 2222. The node starts it with its cards and the same variables it passes to
+# linuxserver/openssh-server (PUID, PGID, USER_NAME, PASSWORD_ACCESS, SUDO_ACCESS), so either image
+# works with the node. That one is Alpine-based, which cannot run nvidia-smi or CUDA programs; use
+# this one on GPU hosts:
 #
 #   docker build -t grid-rental node/rental-image
 #   GRID_DOCKER_IMAGE=grid-rental
