@@ -1393,8 +1393,15 @@ step "Done"
 note "What is left for you: send ETH for gas to the wallet of each host, ${GAS:-a little on each of its networks}."
 for n in "${ON[@]}"; do note "  host $n  ${HOST_ADDRESSES[$n]}"; done
 if [[ "$GAS" == *" and "* ]]; then note "One of them is enough to start. The machine works on every network where it has some."; fi
-note "It pays for listing the machine and taking tasks. Until it is there the host waits, and it starts working by itself a"
-note "minute or so after it has arrived. Nothing has to be run again."
+note "This is not a fee: it stays in the host's own wallet and pays the network fees for listing the machine and taking tasks."
+# The guide is about the two live networks; test ETH comes from a faucet.
+if [[ "$GAS" == *Base* || "$GAS" == *"Robinhood Chain"* ]]; then
+  note "On these networks a transfer usually costs a fraction of a cent. Choose the network when you send or withdraw it:"
+  note "ETH sent on Ethereum's main network to the same address does not arrive here."
+  note "How to get ETH there: https://grid-compute.gitbook.io/docs/guides/get-eth"
+fi
+note "Until it is there the host waits, and it starts working by itself a minute or so after it has arrived."
+note "Nothing has to be run again."
 if [ "$QUICK" = 1 ]; then
   note ""
   if [ -n "$free_url" ]; then note "This machine is reached at $free_url"; fi

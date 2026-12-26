@@ -967,6 +967,13 @@ function Show-Summary {
   if ($script:HostAddress) {
     Note "  - send ETH for gas to the host's wallet $($script:HostAddress), $gas"
     if ($gas -match ' and ') { Note '    One of them is enough to start. The machine works on every network where it has some.' }
+    Note '    This is not a fee: it stays in the host''s own wallet and pays the network fees for listing the machine and taking tasks.'
+    # The guide is about the two live networks; test ETH comes from a faucet.
+    if ($gas -cmatch 'Base|Robinhood Chain') {
+      Note '    On these networks a transfer usually costs a fraction of a cent. Choose the network when you send or withdraw it:'
+      Note '    ETH sent on Ethereum''s main network to the same address does not arrive here.'
+      Note '    How to get ETH there: https://grid-compute.gitbook.io/docs/guides/get-eth'
+    }
     Note '    Until it is there the host waits, and it starts working by itself a minute or so after it has arrived.'
   }
   $lanText = if ($lan) { "this PC ($lan, give it a fixed address in the router)" } else { 'this PC' }
