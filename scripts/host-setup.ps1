@@ -39,15 +39,17 @@
 #                                                                    (default 0.0005 ETH or 0.50 dollars)
 #   GRID_SWARM_MIN_PRICE     the least it takes for one run of a shared task, in ETH    (default: more than its gas costs)
 #   GRID_SWARM_MIN_PRICE_USD the same in dollars, for jobs paid in a dollar currency
-#   GRID_DIRECT          1 = also rent out the whole machine by SSH: TCP 2222 and 4001 forwarded on the router to this PC
-#                        0 = shared jobs only, nothing to forward    (default 0, and 1 with GRID_PUBLIC_URL)
+#   GRID_DIRECT          1 = also rent out the whole machine by SSH: TCP 2222 and 4001 forwarded on the router to this PC;
+#                            the listing on the chain then shows this network's public IP address, for good
+#                        0 = shared jobs only, nothing to forward, no IP address published
+#                                                                    (default 0, and 1 with GRID_PUBLIC_URL)
 #   GRID_TUNNEL_NAME     Cloudflare tunnel name                      (default grid-node1)
 #   GRID_REPO            https address the code comes from           (default: Grid's public repository)
 #   GRID_REF             git tag or commit to run                    (default main)
 #   PUBLIC_IP            this network's public IPv4 address          (default: detected)
 #   GRID_GPU_MAKER       whose card to use: nvidia (AMD cards need Ubuntu itself for now)
 #   GRID_PRIVATE_KEY     optional: use this wallet (0x and 64 hex characters) as the host wallet instead of
-#                        a new one. host-setup.sh does not read it; this script writes it into node/.env
+#                        a new one. It is not handed to host-setup.sh: this script writes it into node/.env
 #                        after host-setup.sh has run and restarts the node. It is sent to Ubuntu on
 #                        standard input, never printed and never put on a command line.
 # Any other GRID_ setting (hours, swarm limits, auto-pricing) goes into /opt/grid/node/.env inside Ubuntu.
@@ -852,12 +854,15 @@ if [ "$current" = "$key" ]; then
   echo same
   exit 0
 fi
-cp -p "$envfile" "$envfile.before-key-import"
+backup="$envfile.before-key-import"
+i=2
+while [ -e "$backup" ]; do backup="$envfile.before-key-import-$i"; i=$((i + 1)); done
+cp -p "$envfile" "$backup"
 sed -i "s/^GRID_PRIVATE_KEY=.*/GRID_PRIVATE_KEY=$key/" "$envfile"
 chown grid:grid "$envfile"
 chmod 600 "$envfile"
 if systemctl is-active --quiet grid-node; then systemctl restart grid-node; fi
-echo changed
+echo "changed $backup"
 '@
 
 # The host's wallet, and how much gas it needs on which network, as the node itself says it.
@@ -877,7 +882,8 @@ function Import-HostKey {
     'same' { Note 'node/.env already uses this wallet' }
     'changed' {
       Note 'node/.env now uses the wallet you supplied, and the node was restarted'
-      Note 'The file it replaced is /opt/grid/node/.env.before-key-import inside Ubuntu (it holds the generated wallet''s key).'
+      $backup = if ($r.Text -match 'changed (/\S+)') { $Matches[1] } else { '/opt/grid/node/.env.before-key-import' }
+      Note "The file it replaced is $backup inside Ubuntu (it holds the key of the wallet used until now)."
       Note 'Delete it once you are sure you do not need that wallet.'
     }
     default { Fail "could not import GRID_PRIVATE_KEY (exit code $($r.ExitCode)). The key was not written." }
@@ -986,7 +992,10 @@ function Show-Summary {
     if ($url) { Note "This machine is reached at $url" } else { Note 'The tunnel has no address yet. It keeps trying, and the host starts once it has one.' }
     Note 'The address is free and needs no account. It is another one after every restart, and the host puts the new one on'
     Note 'the chain by itself. One that stays needs a domain at Cloudflare: set GRID_PUBLIC_URL and run this again.'
-    if (-not $script:Direct) { Note "To rent out the whole machine as well: `$env:GRID_DIRECT = '1', and run this again." }
+    if (-not $script:Direct) {
+      Note "To rent out the whole machine as well: `$env:GRID_DIRECT = '1', and run this again."
+      Note 'Its listing on the chain then shows the public IP address of this network, for good.'
+    }
   } elseif (-not $script:TunnelReady) { Note "  - the Cloudflare tunnel for ${url}: wsl -d $Distro -u $SetupUser -- cloudflared tunnel login, then run this script again" }
   Write-Host ''
   Note 'Check that it works:'
@@ -1037,13 +1046,13 @@ function Invoke-Install {
   Read-Money
   Install-Wsl
   Set-NetworkMode
-  Initialize-Distro
-  Open-WindowsPorts
   try {
+    Initialize-Distro
+    Open-WindowsPorts
     Invoke-HostSetup
     Import-HostKey
   } finally {
-    Remove-SetupSudo
+    Remove-SetupSudo  # also when one of the steps above stops the script
   }
   Register-StartupTask
   Show-Summary

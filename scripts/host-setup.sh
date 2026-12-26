@@ -43,11 +43,13 @@
 #   GRID_SWARM_MIN_PRICE     the least it takes for one run of a shared task, in ETH    (default: more than its gas costs)
 #   GRID_SWARM_MIN_PRICE_USD the same in dollars, for jobs paid in a dollar currency
 #   GRID_DIRECT          1 = also rent out the whole machine by SSH, which needs two ports forwarded on the router (below)
-#                        0 = shared jobs only, nothing to forward    (default 0, and 1 with GRID_PUBLIC_URL)
+#                            and publishes this network's public IP address in the listing on the chain, for good
+#                        0 = shared jobs only, nothing to forward, no IP address published
+#                                                                    (default 0, and 1 with GRID_PUBLIC_URL)
 #   GRID_HOSTS           per GPU: use only the first this-many cards (default: all of them)
 #   GRID_GPU_MAKER       nvidia or amd: whose cards to set up, on a machine that has both (default there: nvidia)
 #   GRID_KEYS_FILE       file with one host wallet key per line, for wallets prepared in advance
-#                        (default: new wallets are made here). It is deleted once the keys are stored.
+#                        (default: new wallets are made here). It is deleted once every key in it is in a host's settings.
 #   GRID_TUNNEL_NAME     Cloudflare tunnel name                      (default grid-node1)
 #   GRID_TUNNEL_CREDENTIALS  credentials file of a tunnel created on another computer, with its DNS
 #                        records already in place. With it this machine never sees the Cloudflare login.
@@ -1070,15 +1072,33 @@ EOF
   HOST_ADDRESSES[$n]="$address"
   if [ "$QUICK" = 1 ]; then note "host $n: wallet $address"; else note "host $n: wallet $address, $(host_url "$n")"; fi
 done
-unset KEYS
+# The file goes only when every key in it is in a host's settings: a host that was set up before keeps its own wallet,
+# and a line that no host took may be the only copy of that key.
 if [ -n "$GRID_KEYS_FILE" ]; then
-  shred -u "$GRID_KEYS_FILE" 2>/dev/null || rm -f "$GRID_KEYS_FILE"
-  note "removed $GRID_KEYS_FILE: the keys now live only in the hosts' settings files"
+  unused=0
+  for key in "${KEYS[@]}"; do
+    held=0
+    for n in "${NUMBERS[@]}"; do
+      ENV_FILE="$(host_env "$n")"
+      if sudo test -f "$ENV_FILE" && [ "$(in_file "$ENV_FILE" GRID_PRIVATE_KEY)" = "$key" ]; then held=1; fi
+    done
+    if [ "$held" = 0 ]; then unused=$((unused + 1)); fi
+  done
+  unset key
+  if [ "$unused" = 0 ]; then
+    shred -u "$GRID_KEYS_FILE" 2>/dev/null || rm -f "$GRID_KEYS_FILE"
+    note "removed $GRID_KEYS_FILE: the keys now live only in the hosts' settings files"
+  else
+    note "kept $GRID_KEYS_FILE: $unused of its ${#KEYS[@]} key(s) are in no host's settings, so this file may hold the only copy."
+    note "Put the keys you still need in a safe place, then delete it: shred -u $GRID_KEYS_FILE"
+  fi
 fi
+unset KEYS
 # "2222" for one host, "2222-2227" for six.
 ports() { if [ "$HOSTS" -gt 1 ]; then printf '%s-%s' "$(($1 + 1))" "$(($1 + HOSTS))"; else printf '%s' "$(($1 + 1))"; fi; }
 if [ "$GRID_DIRECT" = 1 ]; then
-  note "public IP $PUBLIC_IP (renters SSH to port $(ports 2221) here)"
+  note "Renters log in at the public IP address of this network, $PUBLIC_IP, on port $(ports 2221). The host publishes that address"
+  note "in its listing on the chain, where it stays readable. GRID_DIRECT=0 takes shared jobs only and publishes no IP address."
 fi
 
 step "Host firewall"
@@ -1413,7 +1433,10 @@ if [ "$GRID_DIRECT" = 1 ]; then
   note "These hosts run strangers' swarm jobs between rentals, in locked-down containers. GRID_SWARM=0 in a host's settings turns that off."
 else
   note "It runs strangers' jobs in locked-down containers without internet access. Nothing has to be forwarded on the router."
-  if [ "$PER_GPU" = 0 ]; then note "To rent out the whole machine as well, forward TCP 2222 and 4001 to it and run this again: GRID_DIRECT=1 bash host-setup.sh"; fi
+  if [ "$PER_GPU" = 0 ]; then
+    note "To rent out the whole machine as well, forward TCP 2222 and 4001 to it and run this again: GRID_DIRECT=1 bash host-setup.sh"
+    note "Its listing on the chain then shows this network's public IP address, for good."
+  fi
 fi
 note "Jobs are open to every host, so it needs to sign up nowhere. GRID_SWARM_OPEN=0 leaves it only the jobs for the hosts on Grid's list."
 if [ "$MAKER" = nvidia ] && [ ! -e /dev/dxg ]; then  # inside Windows the driver belongs to Windows
